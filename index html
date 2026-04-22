@@ -1,0 +1,396 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Calculadora de Remates</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Iconos -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        /* Ajustes para móviles */
+        body { -webkit-tap-highlight-color: transparent; }
+        input { font-size: 16px !important; } /* Evita zoom en iPhone */
+        
+        /* Ocultar flechas de inputs numéricos */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen p-3 md:p-6 font-sans text-slate-800">
+
+    <div class="max-w-4xl mx-auto space-y-4">
+        
+        <!-- Header Simple -->
+        <header class="flex items-center justify-between bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-blue-600 rounded-lg">
+                    <i data-lucide="calculator" class="w-6 h-6 text-white"></i>
+                </div>
+                <h1 class="text-xl font-bold text-slate-800">Calculadora Remates</h1>
+            </div>
+            <button onclick="hardReset()" class="text-red-500 hover:bg-red-50 px-3 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-colors">
+                <i data-lucide="trash-2" class="w-4 h-4"></i> Limpiar
+            </button>
+        </header>
+
+        <!-- Botones de Modo -->
+        <div class="flex gap-2">
+            <button id="btn-bid" onclick="setMode('bid')" class="flex-1 py-3 rounded-xl font-bold text-sm shadow-sm transition-all flex justify-center items-center gap-2 bg-blue-600 text-white">
+                <i data-lucide="dollar-sign" class="w-4 h-4"></i> Modo Puja
+            </button>
+            <button id="btn-budget" onclick="setMode('budget')" class="flex-1 py-3 rounded-xl font-bold text-sm shadow-sm transition-all flex justify-center items-center gap-2 bg-white text-slate-500 hover:bg-slate-50 border border-slate-200">
+                <i data-lucide="wallet" class="w-4 h-4"></i> Modo Presupuesto
+            </button>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4">
+            
+            <!-- Panel Izquierdo: Datos -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-5">
+                
+                <!-- Descripción -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Descripción / Item</label>
+                    <input type="text" id="desc-input" oninput="updateDesc(this.value)" placeholder="Ej: Camioneta Ford" 
+                        class="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all">
+                </div>
+
+                <div class="h-px bg-slate-100 w-full"></div>
+
+                <!-- Input Principal -->
+                <div>
+                    <label id="main-label" class="block text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">Valor Martillo</label>
+                    <div class="flex gap-2">
+                        <div class="relative flex-1">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                            <input type="tel" id="main-input" oninput="handleMainInput(this)" placeholder="0" 
+                                class="w-full pl-7 pr-3 py-3 bg-slate-50 border-2 border-slate-200 rounded-lg text-2xl font-bold text-slate-800 outline-none focus:border-blue-500 transition-colors">
+                        </div>
+                        <button id="quick-add-btn" onclick="quickAdd()" class="bg-blue-50 text-blue-600 px-4 rounded-lg font-bold border border-blue-200 active:scale-95 transition-transform">
+                            <i data-lucide="plus" class="w-6 h-6"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Configuración -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Incremento</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">+</span>
+                            <input type="tel" id="inc-input" value="100.000" oninput="handleIncInput(this)" 
+                                class="w-full pl-6 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Comisión %</label>
+                        <div class="relative">
+                            <input type="number" id="tax-input" value="19" oninput="handleTaxInput(this.value)" 
+                                class="w-full pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold outline-none focus:border-blue-500 text-center">
+                            <i data-lucide="percent" class="absolute right-3 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Derecho: Resultados (Tarjeta) -->
+            <div id="result-card" class="bg-blue-600 p-6 rounded-xl shadow-lg text-white flex flex-col justify-between relative min-h-[300px] transition-colors duration-300">
+                
+                <button onclick="copyData()" class="absolute top-4 right-4 p-2 bg-white/20 hover:bg-white/30 rounded-lg transition-colors backdrop-blur-sm">
+                    <i id="copy-icon" data-lucide="copy" class="w-5 h-5 text-white"></i>
+                </button>
+
+                <div class="space-y-4">
+                    <!-- Título Dinámico -->
+                    <div id="desc-display" class="hidden pb-3 border-b border-white/20">
+                        <span class="text-white/60 text-[10px] font-bold uppercase tracking-widest">Item</span>
+                        <h3 id="desc-text" class="text-xl font-bold truncate"></h3>
+                    </div>
+
+                    <!-- Cálculos -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-end">
+                            <span class="text-white/80 text-sm font-medium">Martillo</span>
+                            <span id="disp-hammer" class="font-bold text-xl">$0</span>
+                        </div>
+                        <div class="flex justify-between items-end text-blue-100">
+                            <span class="text-sm font-medium">Comisión (<span id="disp-rate">19</span>%)</span>
+                            <span id="disp-tax" class="font-bold text-lg">+ $0</span>
+                        </div>
+                    </div>
+
+                    <!-- Total -->
+                    <div class="pt-4 border-t border-white/20">
+                        <span class="text-xs font-bold text-white/60 uppercase">Total Final</span>
+                        <div id="disp-total" class="text-5xl font-bold tracking-tight mt-1">$0</div>
+                    </div>
+                </div>
+
+                <!-- Acciones: WhatsApp y Copiar -->
+                <div class="mt-4 pt-4 border-t border-white/10">
+                    <div class="flex gap-2">
+                        <input type="tel" id="whatsapp-input" value="56958635985" class="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white placeholder-white/50 text-sm outline-none font-mono">
+                        <button onclick="sendWhatsapp()" title="Enviar a WhatsApp" class="bg-green-500 hover:bg-green-600 text-white px-3 py-2 rounded-lg shadow-md transition-colors flex-shrink-0">
+                            <i data-lucide="send" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="copyData()" title="Copiar Detalle" class="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg shadow-md transition-colors border border-white/10 flex items-center gap-2 flex-shrink-0">
+                            <i id="copy-icon-bottom" data-lucide="copy" class="w-5 h-5"></i>
+                            <span class="text-sm font-bold hidden sm:inline">Copiar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h2 class="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
+                    <i data-lucide="list" class="w-4 h-4 text-blue-500"></i> Proyección
+                </h2>
+                <span id="budget-badge" class="hidden bg-red-100 text-red-600 text-xs font-bold px-2 py-1 rounded border border-red-200">Límite Activado</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-500 text-xs uppercase font-bold">
+                            <th class="p-3">#</th>
+                            <th class="p-3">Martillo</th>
+                            <th class="p-3 hidden sm:table-cell">Comisión</th>
+                            <th class="p-3">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <!-- Filas -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Estado ---
+        let state = {
+            mode: 'bid',
+            val: 0,
+            inc: 100000,
+            tax: 19,
+            desc: ''
+        };
+        let timer;
+
+        // --- Utilidades ---
+        const fmt = n => n ? Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") : '';
+        const clean = s => s ? parseInt(s.toString().replace(/\D/g,'')||0) : 0;
+        const money = n => new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',minimumFractionDigits:0}).format(n||0);
+
+        // --- Inicio ---
+        window.onload = () => { lucide.createIcons(); hardReset(); };
+
+        function hardReset() {
+            state.val = 0;
+            state.desc = '';
+            document.getElementById('main-input').value = '';
+            document.getElementById('desc-input').value = '';
+            updateDesc('');
+            renderAll();
+        }
+
+        // --- Core Logica ---
+        function getBase() {
+            return state.mode === 'bid' ? state.val : (state.val / (1 + state.tax/100));
+        }
+
+        function handleMainInput(el) {
+            const raw = clean(el.value);
+            state.val = raw;
+            
+            // Render Rápido (Números)
+            renderCard();
+
+            // Formato Visual (Sin bloquear)
+            const f = raw === 0 ? '' : fmt(raw);
+            if(el.value !== f) {
+                // Solo actualizamos si es diferente para no saltar cursor
+                // Para remates, escribir al final es lo normal.
+                el.value = f;
+            }
+
+            // Render Lento (Tabla)
+            if(timer) clearTimeout(timer);
+            timer = setTimeout(renderTable, 50);
+        }
+
+        function handleIncInput(el) {
+            state.inc = clean(el.value);
+            el.value = fmt(state.inc);
+            if(timer) clearTimeout(timer);
+            timer = setTimeout(renderTable, 50);
+        }
+
+        function handleTaxInput(v) {
+            state.tax = parseFloat(v)||0;
+            renderAll();
+        }
+
+        function updateDesc(v) {
+            state.desc = v;
+            const box = document.getElementById('desc-display');
+            if(v.trim()) {
+                box.classList.remove('hidden');
+                document.getElementById('desc-text').textContent = v;
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        function setMode(m) {
+            state.mode = m;
+            // Calcular equivalencia para input
+            const base = getBase(); 
+            const total = base * (1 + state.tax/100);
+            
+            // Actualizar input principal
+            const input = document.getElementById('main-input');
+            input.value = fmt(m === 'bid' ? base : total);
+            // Sincronizar estado visual
+            state.val = m === 'bid' ? base : total;
+
+            // Estilos
+            const btnBid = document.getElementById('btn-bid');
+            const btnBud = document.getElementById('btn-budget');
+            const card = document.getElementById('result-card');
+            const lbl = document.getElementById('main-label');
+            const quick = document.getElementById('quick-add-btn');
+
+            if(m === 'bid') {
+                btnBid.className = "flex-1 py-3 rounded-xl font-bold text-sm shadow-sm transition-all flex justify-center items-center gap-2 bg-blue-600 text-white";
+                btnBud.className = "flex-1 py-3 rounded-xl font-bold text-sm shadow-sm transition-all flex justify-center items-center gap-2 bg-white text-slate-500 hover:bg-slate-50 border border-slate-200";
+                card.className = "bg-blue-600 p-6 rounded-xl shadow-lg text-white flex flex-col justify-between relative min-h-[300px] transition-colors duration-300";
+                lbl.textContent = "VALOR MARTILLO";
+                lbl.className = "block text-xs font-bold text-blue-600 uppercase tracking-wider mb-1";
+                quick.style.display = 'block';
+            } else {
+                btnBid.className = "flex-1 py-3 rounded-xl font-bold text-sm shadow-sm transition-all flex justify-center items-center gap-2 bg-white text-slate-500 hover:bg-slate-50 border border-slate-200";
+                btnBud.className = "flex-1 py-3 rounded-xl font-bold text-sm shadow-sm transition-all flex justify-center items-center gap-2 bg-emerald-600 text-white";
+                card.className = "bg-emerald-600 p-6 rounded-xl shadow-lg text-white flex flex-col justify-between relative min-h-[300px] transition-colors duration-300";
+                lbl.textContent = "PRESUPUESTO TOTAL";
+                lbl.className = "block text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1";
+                quick.style.display = 'none';
+            }
+            renderAll();
+        }
+
+        function quickAdd() {
+            const base = getBase();
+            const next = base + state.inc;
+            if(state.mode === 'budget') {
+                state.mode = 'bid';
+                setMode('bid');
+                state.val = next;
+            } else {
+                state.val = next;
+            }
+            document.getElementById('main-input').value = fmt(state.val);
+            renderAll();
+        }
+
+        // --- Render ---
+        function renderAll() { renderCard(); renderTable(); }
+
+        function renderCard() {
+            const base = getBase();
+            const taxVal = base * (state.tax/100);
+            const total = base + taxVal;
+
+            document.getElementById('disp-hammer').textContent = money(base);
+            document.getElementById('disp-rate').textContent = state.tax;
+            document.getElementById('disp-tax').textContent = "+ " + money(taxVal);
+            document.getElementById('disp-total').textContent = money(total);
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+            
+            const base = getBase();
+            const limit = state.mode === 'budget' ? state.val : 0;
+            const factor = 1 + state.tax/100;
+            
+            // Mostrar badge de limite
+            const badge = document.getElementById('budget-badge');
+            if(limit > 0) badge.classList.remove('hidden'); else badge.classList.add('hidden');
+
+            const frag = document.createDocumentFragment();
+            let currBase = base;
+
+            for(let i=1; i<=20; i++) {
+                currBase += state.inc;
+                const rTotal = currBase * factor;
+                const isOver = limit > 0 && rTotal > limit;
+
+                const tr = document.createElement('tr');
+                tr.className = `border-b border-slate-100 last:border-0 cursor-pointer ${isOver ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-blue-50'}`;
+                
+                tr.onclick = () => {
+                    state.val = currBase;
+                    if(state.mode === 'budget') setMode('bid');
+                    else {
+                        document.getElementById('main-input').value = fmt(currBase);
+                        renderAll();
+                    }
+                    window.scrollTo({top:0, behavior:'smooth'});
+                };
+
+                tr.innerHTML = `
+                    <td class="p-3 font-medium text-slate-400">+${i}</td>
+                    <td class="p-3 font-bold ${isOver?'text-red-700':'text-slate-700'}">${fmt(currBase)}</td>
+                    <td class="p-3 hidden sm:table-cell text-slate-500">${fmt(currBase*(state.tax/100))}</td>
+                    <td class="p-3 font-bold ${isOver?'text-red-600':'text-blue-600'}">${fmt(rTotal)}</td>
+                `;
+                frag.appendChild(tr);
+            }
+            tbody.appendChild(frag);
+        }
+
+        // --- Compartir ---
+        function copyData() {
+            const base = getBase();
+            const txt = `*${state.desc||'REMATE'}*\nMartillo: ${money(base)}\n+Comisión: ${money(base*(state.tax/100))}\n*TOTAL: ${money(base*(1+state.tax/100))}*`;
+            navigator.clipboard.writeText(txt);
+            
+            const ico = document.getElementById('copy-icon');
+            const icoBot = document.getElementById('copy-icon-bottom');
+            
+            if(ico) ico.setAttribute('stroke','#4ade80');
+            if(icoBot) icoBot.setAttribute('stroke','#4ade80');
+            
+            setTimeout(()=>{
+                if(ico) ico.setAttribute('stroke','currentColor');
+                if(icoBot) icoBot.setAttribute('stroke','currentColor');
+            }, 1000);
+        }
+
+        function sendWhatsapp() {
+            const n = document.getElementById('whatsapp-input').value.replace(/\D/g,'');
+            if(!n) return alert('Número inválido');
+            const base = getBase();
+            const txt = `*${state.desc||'REMATE'}*\nMartillo: ${money(base)}\n+Comisión: ${money(base*(state.tax/100))}\n*TOTAL: ${money(base*(1+state.tax/100))}*`;
+            window.open(`https://wa.me/${n}?text=${encodeURIComponent(txt)}`, '_blank');
+        }
+
+    </script>
+</body>
+</html>
+
+
+
+```
